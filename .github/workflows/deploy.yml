@@ -1,61 +1,109 @@
-name: Deploy to GitHub Pages
+name: Deploy learning site
 
 on:
   push:
-    branches: ["main"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: learning-site
   cancel-in-progress: false
 
 jobs:
+  notes-api:
+    if: vars.VITE_NOTES_API_URL != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Configure and verify owner login
+        env:
+          NOTES_API_URL: ${{ vars.VITE_NOTES_API_URL }}
+          OWNER_PASSWORD: ${{ secrets.OWNER_PASSWORD }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const password = process.env.OWNER_PASSWORD;
+          if (!password || password.length > 512) throw new Error('Set the OWNER_PASSWORD repository secret to a valid password.');
+          const api = new URL(process.env.NOTES_API_URL);
+          if (api.protocol !== 'https:' || api.username || api.password || api.pathname !== '/') throw new Error('Set VITE_NOTES_API_URL to the HTTPS origin of the notes service.');
+          const origin = 'https://ragesh28.github.io';
+          async function call(path, options = {}) {
+            return fetch(new URL(path, api), {
+              ...options,
+              headers: { Origin: origin, ...options.headers },
+              redirect: 'error',
+              signal: AbortSignal.timeout(15000),
+            });
+          }
+          const before = await call('/api/health');
+          if (!before.ok) throw new Error('The notes service is unavailable (HTTP ' + before.status + ').');
+          const firstSetup = !(await before.json()).ownerReady;
+          const requestToken = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          requestToken.searchParams.set('audience', 'urn:learning-notes:' + process.env.GITHUB_REPOSITORY_ID);
+          const identity = await fetch(requestToken, {
+            headers: { Authorization: 'Bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN },
+            signal: AbortSignal.timeout(12000),
+          });
+          if (!identity.ok) throw new Error('GitHub could not issue the deployment identity.');
+          const { value } = await identity.json();
+          const configured = await call('/api/owner-config', {
+            method: 'PUT',
+            headers: { Authorization: 'Bearer ' + value, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password }),
+          });
+          if (!configured.ok) throw new Error('The notes service rejected configuration (HTTP ' + configured.status + ').');
+          const health = await call('/api/health');
+          if (!health.ok || health.headers.get('Access-Control-Allow-Origin') !== origin || !(await health.json()).ownerReady) {
+            throw new Error('The owner login is not ready for GitHub Pages.');
+          }
+          if (firstSetup) {
+            const login = await call('/api/session', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password }),
+            });
+            if (!login.ok) throw new Error('The first owner login failed (HTTP ' + login.status + ').');
+            const { session } = await login.json();
+            const closed = await call('/api/session', { method: 'DELETE', headers: { Authorization: 'Bearer ' + session.token } });
+            if (!closed.ok) throw new Error('The test owner session could not be closed.');
+            console.log('Verified and closed the initial owner session.');
+          }
+          console.log('Owner login configured.');
+          NODE
+
   build:
+    needs: notes-api
+    if: always() && (needs.notes-api.result == 'success' || needs.notes-api.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: "22"
-          cache: "npm"
-      - name: Install dependencies
-        run: npm ci
-      - name: Hash Owner Password Secret
-        id: hash_pw
-        env:
-          OWNER_PASSWORD: ${{ secrets.OWNER_PASSWORD }}
-        run: |
-          if [ -n "$OWNER_PASSWORD" ]; then
-            HASH=$(node -e "const c=require('crypto'); process.stdout.write(c.createHash('sha256').update(process.env.OWNER_PASSWORD).digest('hex'));")
-            echo "hash=$HASH" >> "$GITHUB_OUTPUT"
-          else
-            echo "hash=" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Build
-        env:
-          VITE_OWNER_PASSWORD_HASH: ${{ steps.hash_pw.outputs.hash }}
-        run: npm run build
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
-          path: "./dist"
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_NOTES_API_URL: ${{ vars.VITE_NOTES_API_URL }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
 
   deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: pages
         uses: actions/deploy-pages@v4

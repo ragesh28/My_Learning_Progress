@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "my-learning-progress-notes",
+  "main": "server/worker.ts",
+  "compatibility_date": "2025-04-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "SITE_ORIGIN": "https://ragesh28.github.io" },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "learning-notes-local",
+    "database_id": "00000000-0000-4000-8000-000000000000",
+    "migrations_dir": "server/migrations"
+  }]
+}

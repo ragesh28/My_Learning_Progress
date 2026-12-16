@@ -1,444 +1,152 @@
-import React, { useMemo, useState } from 'react';
-import {
-  BookMarked,
-  Edit3,
-  ExternalLink,
-  FileText,
-  Globe,
-  Lock,
-  Plus,
-  Search,
-  Sparkles,
-  Tag,
-  Trash2,
-} from 'lucide-react';
-import { AiEntry, NoteVisibility } from '../types';
+import { useState } from 'react';
+import { ArrowRight, BookOpen, Cpu, ExternalLink, Plus, Search } from 'lucide-react';
+import { AI_CATEGORIES, AI_STATUSES, type AiCategory, type AiStatus } from '../../shared/notes';
+import { AI_ENGINEERING_PRACTICE, AI_SKILL_GROUPS, AI_SKILL_TOTAL, GPT_STAGES } from '../data/aiRoadmap';
+import { frame, lane, type Demo } from '../data/visuals';
+import { NoteList, useNotebook } from '../notes/Notes';
+import { DemoPlayer } from './DemoPlayer';
 
-interface AiHubProps {
-  entries: AiEntry[];
-  isOwner: boolean;
-  onRequestLogin: (reason: string) => void;
-  onAddOrUpdate: (entry: AiEntry) => void;
-  onDelete: (id: string) => void;
-}
+const tokens = ['The', 'cat', 'sat', '.'];
+const nextTokenDemo: Demo = { title: 'How GPT learns to predict the next token', frames: [
+  frame('Read “The” and predict “cat”. At this position, the model can only use “The”.',
+    lane('Training text', tokens, [[0, 'Visible', 'blue'], [1, 'Predict', 'orange'], [2, '', 'muted'], [3, '', 'muted']], 'plain')),
+  frame('At the next position, the model can see “The cat”. Its target is “sat”.',
+    lane('Training text', tokens, [[0, '', 'blue'], [1, 'Latest input', 'blue'], [2, 'Predict', 'orange'], [3, '', 'muted']], 'plain')),
+  frame('After “The cat sat”, the model predicts the period. The attention mask keeps the answer out of the context for this prediction.',
+    lane('Training text', tokens, [[0, '', 'blue'], [1, '', 'blue'], [2, 'Latest input', 'blue'], [3, 'Predict', 'orange']], 'plain')),
+] };
 
-const CATEGORIES: AiEntry['category'][] = [
-  'Paper',
-  'LLMs',
-  'Agents',
-  'RAG',
-  'ML Foundations',
-  'Tool / Repo',
-  'Note',
-];
-
-const STATUSES: AiEntry['status'][] = ['To Read', 'Reading', 'Mastered'];
-
-export const AiHub: React.FC<AiHubProps> = ({
-  entries,
-  isOwner,
-  onRequestLogin,
-  onAddOrUpdate,
-  onDelete,
-}) => {
-  const [search, setSearch] = useState('');
-  const [catFilter, setCatFilter] = useState<'All' | AiEntry['category']>('All');
-  const [statusFilter, setStatusFilter] = useState<'All' | AiEntry['status']>('All');
-  const [visFilter, setVisFilter] = useState<'All' | NoteVisibility>('All');
-  const [showForm, setShowForm] = useState(false);
-
-  // Form fields
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<AiEntry['category']>('Paper');
-  const [status, setStatus] = useState<AiEntry['status']>('Reading');
-  const [url, setUrl] = useState('');
-  const [summary, setSummary] = useState('');
-  const [tagsRaw, setTagsRaw] = useState('');
-
-  const visibleEntries = useMemo(
-    () => entries.filter((e) => isOwner || e.visibility !== 'private'),
-    [entries, isOwner]
-  );
-
-  const resetForm = () => {
-    setEditingId(null);
-    setTitle('');
-    setCategory('Paper');
-    setStatus('Reading');
-    setUrl('');
-    setSummary('');
-    setTagsRaw('');
-    setShowForm(false);
-  };
-
-  const handleOpenNewForm = () => {
-    if (!isOwner) {
-      onRequestLogin('Enter owner password to add an AI note or research paper.');
-      return;
-    }
-    if (showForm) resetForm();
-    else setShowForm(true);
-  };
-
-  const handleEdit = (entry: AiEntry) => {
-    if (!isOwner) {
-      onRequestLogin('Enter owner password to edit AI notes.');
-      return;
-    }
-    setEditingId(entry.id);
-    setTitle(entry.title);
-    setCategory(entry.category);
-    setStatus(entry.status);
-    setUrl(entry.url || '');
-    setSummary(entry.summary);
-    setTagsRaw(entry.tags.join(', '));
-    setShowForm(true);
-  };
-
-  const handleDeleteEntry = (id: string) => {
-    if (!isOwner) {
-      onRequestLogin('Enter owner password to delete AI notes.');
-      return;
-    }
-    onDelete(id);
-  };
-
-  const handleSaveEntry = (visibility: NoteVisibility) => {
-    if (!isOwner) {
-      onRequestLogin('Enter owner password to save AI notes.');
-      return;
-    }
-    if (!title.trim()) return;
-    const now = new Date().toISOString();
-    const existing = editingId ? entries.find((item) => item.id === editingId) : undefined;
-    const entry: AiEntry = {
-      id: editingId || `ai-${Date.now()}`,
-      title: title.trim(),
-      category,
-      status,
-      visibility,
-      url: url.trim() || undefined,
-      summary: summary.trim(),
-      tags: tagsRaw
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean),
-      createdAt: existing?.createdAt || now,
-      updatedAt: now,
-    };
-    onAddOrUpdate(entry);
-    resetForm();
-  };
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return visibleEntries.filter((item) => {
-      const catOk = catFilter === 'All' || item.category === catFilter;
-      const statusOk = statusFilter === 'All' || item.status === statusFilter;
-      const visOk = !isOwner || visFilter === 'All' || item.visibility === visFilter;
-      const queryOk =
-        !q ||
-        item.title.toLowerCase().includes(q) ||
-        item.summary.toLowerCase().includes(q) ||
-        item.tags.some((t) => t.toLowerCase().includes(q));
-      return catOk && statusOk && visOk && queryOk;
-    });
-  }, [visibleEntries, search, catFilter, statusFilter, visFilter, isOwner]);
+function SkillsRoadmap() {
+  const [query, setQuery] = useState('');
+  const [groupId, setGroupId] = useState('');
+  const search = query.trim().toLowerCase();
+  const groups = AI_SKILL_GROUPS.filter((group) => !groupId || group.id === groupId).map((group) => ({
+    ...group,
+    skills: group.skills.filter(([topic]) => topic.toLowerCase().includes(search)),
+  })).filter((group) => group.skills.length);
+  const count = groups.reduce((total, group) => total + group.skills.length, 0);
 
   return (
-    <div className="space-y-6 pb-16">
-      {/* Header */}
-      <section className="rounded-2xl border border-slate-800 bg-gradient-to-r from-[#111626] via-[#0E121B] to-[#0D1622] p-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 text-xs font-mono text-indigo-300 mb-1">
-            <Sparkles className="h-4 w-4" />
-            AI KNOWLEDGE BASE
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white">AI Notes & Research Papers</h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl">
-            Public AI notes and papers are readable by everyone. Log in as owner to view private notes and add new entries as <strong className="text-emerald-300">Public</strong> or <strong className="text-amber-300">Private</strong>.
-          </p>
-        </div>
-
-        <button
-          onClick={handleOpenNewForm}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400 transition cursor-pointer"
-        >
-          {isOwner ? <Plus className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-          {showForm ? 'Close Form' : isOwner ? 'Add AI Note / Paper' : 'Login to Add Note'}
-        </button>
-      </section>
-
-      {/* Add / Edit Form (Owner Only) */}
-      {showForm && isOwner && (
-        <div className="rounded-2xl border border-indigo-500/35 bg-[#0E121B] p-6 space-y-4 shadow-xl">
-          <h2 className="text-base font-bold text-white">
-            {editingId ? 'Edit AI Entry' : 'New AI Note / Paper'}
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-400 mb-1">Title *</label>
-              <input
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Attention Is All You Need / ReAct Agents Notes"
-                className="w-full rounded-xl border border-slate-700 bg-[#090B10] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Category</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as AiEntry['category'])}
-                className="w-full rounded-xl border border-slate-700 bg-[#090B10] px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Status</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as AiEntry['status'])}
-                className="w-full rounded-xl border border-slate-700 bg-[#090B10] px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
-              >
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Paper / Resource URL</label>
-              <input
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://arxiv.org/abs/..."
-                className="w-full rounded-xl border border-slate-700 bg-[#090B10] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Tags (comma separated)</label>
-              <input
-                value={tagsRaw}
-                onChange={(e) => setTagsRaw(e.target.value)}
-                placeholder="transformers, attention, rag, fine-tuning"
-                className="w-full rounded-xl border border-slate-700 bg-[#090B10] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-400 mb-1">Your Notes & Key Takeaways</label>
-              <textarea
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                rows={4}
-                placeholder="Write what you learned, core ideas, equations, or implementation notes..."
-                className="w-full rounded-xl border border-slate-700 bg-[#090B10] p-3.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none font-mono"
-              />
-            </div>
-          </div>
-
-          {/* 2 Explicit Save Buttons: Save as Public vs Save as Private */}
-          <div className="flex flex-wrap justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={resetForm}
-              className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={!title.trim()}
-              onClick={() => handleSaveEntry('public')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-40 cursor-pointer"
-            >
-              <Globe className="h-3.5 w-3.5" />
-              Save as Public
-            </button>
-            <button
-              type="button"
-              disabled={!title.trim()}
-              onClick={() => handleSaveEntry('private')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/50 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40 cursor-pointer"
-            >
-              <Lock className="h-3.5 w-3.5" />
-              Save as Private
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Search & Filter Row */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="h-4 w-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search AI notes, papers, or tags..."
-            className="w-full rounded-xl border border-slate-700 bg-[#0E121B] pl-10 pr-4 py-2 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
-          />
-        </div>
-        <select
-          value={catFilter}
-          onChange={(e) => setCatFilter(e.target.value as 'All' | AiEntry['category'])}
-          className="rounded-xl border border-slate-700 bg-[#0E121B] px-3 py-2 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="All">All Categories</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as 'All' | AiEntry['status'])}
-          className="rounded-xl border border-slate-700 bg-[#0E121B] px-3 py-2 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="All">All Statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-        {isOwner && (
-          <select
-            value={visFilter}
-            onChange={(e) => setVisFilter(e.target.value as 'All' | NoteVisibility)}
-            className="rounded-xl border border-slate-700 bg-[#0E121B] px-3 py-2 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none"
-          >
-            <option value="All">Public + Private</option>
-            <option value="public">Public Only</option>
-            <option value="private">Private Only</option>
-          </select>
-        )}
+    <>
+      <div className="ai-focus">
+        <article>
+          <h2>Skills you can build on</h2>
+          <p>Use your Python, NumPy, supervised learning, and regression practice to set up experiments. Your physics and math background helps with tensor operations, gradients, and probability.</p>
+        </article>
+        <article>
+          <h2>Focus before the first GPT build</h2>
+          <p>Write a PyTorch training loop, learn tokenization, and implement masked self-attention. Then train a small decoder and check it on held-out text.</p>
+          <a className="inline-link" href="#ai/gpt">Open the GPT project path <ArrowRight size={16} /></a>
+        </article>
       </div>
-
-      {/* Entries Grid */}
-      {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0E121B]/60 p-12 text-center">
-          <BookMarked className="h-10 w-10 text-slate-600 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-slate-200">
-            {isOwner ? 'No AI notes or papers yet' : 'No public AI notes published yet'}
-          </h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-            {isOwner
-              ? 'Click "Add AI Note / Paper" above and choose Save as Public or Save as Private.'
-              : 'Log in as owner to view private AI notes or add new entries.'}
-          </p>
+      <section className="ai-inventory" aria-label="AI engineering skills">
+        <div className="section-heading"><h2>Skills inventory</h2><p>Your current levels and the targets you set for AI engineering.</p></div>
+        <div className="ai-skills-filter">
+          <div className="search-input"><Search size={19} aria-hidden="true" /><input type="search" aria-label="Search AI skills" placeholder="Search a skill…" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
+          <select aria-label="Filter AI skill groups" value={groupId} onChange={(event) => setGroupId(event.target.value)}>
+            <option value="">All skill groups</option>
+            {AI_SKILL_GROUPS.map((group) => <option value={group.id} key={group.id}>{group.name}</option>)}
+          </select>
+          <span className="ai-result-count" role="status">{count} / {AI_SKILL_TOTAL} skills</span>
         </div>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {filtered.map((entry) => (
-            <article
-              key={entry.id}
-              className="rounded-2xl border border-slate-800 bg-[#0E121B] p-5 flex flex-col justify-between hover:border-slate-700 transition"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[11px] font-mono text-indigo-300">
-                      {entry.category}
-                    </span>
-                    <span
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-mono border ${
-                        entry.status === 'Mastered'
-                          ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                          : entry.status === 'Reading'
-                            ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-                            : 'bg-slate-800 border-slate-700 text-slate-300'
-                      }`}
-                    >
-                      {entry.status}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-mono border ${
-                        entry.visibility === 'private'
-                          ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                          : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                      }`}
-                    >
-                      {entry.visibility === 'private' ? (
-                        <Lock className="h-2.5 w-2.5" />
-                      ) : (
-                        <Globe className="h-2.5 w-2.5" />
-                      )}
-                      {entry.visibility === 'private' ? 'Private' : 'Public'}
-                    </span>
-                  </div>
-                  {isOwner && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleEdit(entry)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-                        title="Edit"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteEntry(entry.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 cursor-pointer"
-                        title="Delete"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <h3 className="mt-3 text-base font-bold text-white flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-indigo-400 shrink-0" />
-                  {entry.title}
-                </h3>
-
-                {entry.summary && (
-                  <p className="mt-2 text-xs sm:text-sm text-slate-300 whitespace-pre-wrap leading-relaxed">
-                    {entry.summary}
-                  </p>
-                )}
-
-                {entry.tags.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {entry.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-800 bg-[#090B10] px-2 py-0.5 text-[11px] text-slate-400"
-                      >
-                        <Tag className="h-2.5 w-2.5 text-slate-500" />
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="font-mono text-[11px] text-slate-500">
-                  Updated {new Date(entry.updatedAt).toLocaleDateString()}
-                </span>
-                {entry.url && (
-                  <a
-                    href={entry.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 font-medium"
-                  >
-                    Open Paper / Link
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                )}
-              </div>
-            </article>
+        <div className="ai-skill-groups">
+          {groups.map((group) => (
+            <section key={group.id} aria-labelledby={`skills-${group.id}`}>
+              <h3 id={`skills-${group.id}`}>{group.name}</h3>
+              <div className="table-scroll"><table className="skill-table">
+                <thead><tr><th scope="col">Topic</th><th scope="col">Current level</th><th scope="col">{group.targetLabel}</th></tr></thead>
+                <tbody>{group.skills.map(([topic, current, target]) => (
+                  <tr key={topic}><th scope="row">{topic}</th><td>{current}</td><td>{target}</td></tr>
+                ))}</tbody>
+              </table></div>
+            </section>
           ))}
+          {!count && <p className="notes-empty">No skills match this search.</p>}
         </div>
-      )}
-    </div>
+      </section>
+    </>
   );
-};
+}
+
+function SmallGpt() {
+  return (
+    <>
+      <div className="gpt-intro">
+        <section>
+          <h2>Build a small GPT from scratch</h2>
+          <p>Train a decoder-only model that continues short prompts. Start with a character tokenizer, a context of 64 or 128 tokens, and a few transformer blocks. Use a small, permitted text dataset and check each stage before adding scale.</p>
+          <div className="gpt-prereq">
+            <div><h3>Apply what you know</h3><p>Python for batching and testing, linear algebra for matrix operations, and supervised learning for losses and validation.</p></div>
+            <div><h3>Learn for this build</h3><p>PyTorch autograd, tokenization, positional information, causal attention, and text generation.</p></div>
+          </div>
+        </section>
+        <DemoPlayer demo={nextTokenDemo} />
+      </div>
+      <section className="gpt-stages">
+        <div className="section-heading"><h2>Project milestones</h2><p>At each stage, build one piece and run a small check before moving on.</p></div>
+        <ol>
+          {GPT_STAGES.map((stage) => (
+            <li key={stage.id}>
+              <h3>{stage.title}</h3>
+              <p>{stage.build}</p>
+              <p className="gpt-stage-check"><strong>How to check it</strong> {stage.check}</p>
+              <a className="inline-link" href={stage.resource.url} target="_blank" rel="noreferrer">{stage.resource.name} <ExternalLink size={15} /></a>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className="gpt-stages">
+        <div className="section-heading"><h2>Beyond the first model</h2><p>Use the small model as a baseline for AI engineering projects.</p></div>
+        <dl className="long-definitions">{AI_ENGINEERING_PRACTICE.map(({ name, text }) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
+      </section>
+    </>
+  );
+}
+
+function Notebook() {
+  const book = useNotebook();
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<AiCategory | ''>('');
+  const [status, setStatus] = useState<AiStatus | ''>('');
+  const text = query.trim().toLowerCase();
+  const items = book.notes.filter((note) => (
+    note.scope === 'ai' && (!category || note.category === category) && (!status || note.status === status)
+    && [note.title, note.content, ...(note.tags ?? [])].some((value) => value.toLowerCase().includes(text))
+  ));
+  const empty = text || category || status ? 'No notes match these filters.' : book.owner ? 'Add a paper, a resource link, or a note to get started.' : 'No public AI notes yet.';
+  return (
+    <section className="ai-library">
+      <div className="section-actions"><h2>Reading and notes</h2>
+        <button className="button button-primary" type="button" onClick={() => book.compose({ scope: 'ai', label: 'AI notebook', category: category || undefined })}><Plus size={18} /> Add note</button>
+      </div>
+      <div className="ai-filters">
+        <div className="search-input"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Search AI notes" placeholder="Search titles, notes, or tags…" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
+        <select aria-label="AI note category" value={category} onChange={(event) => setCategory(event.target.value as AiCategory | '')}><option value="">All categories</option>{AI_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select>
+        <select aria-label="AI reading status" value={status} onChange={(event) => setStatus(event.target.value as AiStatus | '')}><option value="">All reading statuses</option>{AI_STATUSES.map((item) => <option key={item}>{item}</option>)}</select>
+      </div>
+      <NoteList notes={items} label="AI notebook" empty={empty} />
+    </section>
+  );
+}
+
+export function AiHub({ view }: { view?: string }) {
+  const section = view === 'gpt' || view === 'notes' ? view : 'skills';
+  const book = useNotebook();
+
+  return (
+    <>
+      <header className="page-intro ai-intro">
+        <div><h1>AI engineering</h1><p>Track your skills, build a small GPT, and save notes from what you learn.</p></div>
+        {section !== 'notes' && <button className="button button-outline" type="button" onClick={() => book.compose({ scope: 'ai', label: 'AI notebook' })}><Plus size={18} /> Add note</button>}
+      </header>
+      <nav className="ai-nav" aria-label="AI engineering sections">
+        <a href="#ai" aria-current={section === 'skills' ? 'page' : undefined}>Skills roadmap</a>
+        <a href="#ai/gpt" aria-current={section === 'gpt' ? 'page' : undefined}><Cpu size={16} aria-hidden="true" /> Build a small GPT</a>
+        <a href="#ai/notes" aria-current={section === 'notes' ? 'page' : undefined}><BookOpen size={16} aria-hidden="true" /> Notebook</a>
+      </nav>
+      {section === 'skills' && <SkillsRoadmap />}
+      {section === 'gpt' && <SmallGpt />}
+      {section === 'notes' && <Notebook />}
+    </>
+  );
+}

@@ -206,7 +206,7 @@ export const DATA_STRUCTURES_TREE: TreeNodeData = {
           difficulty: 'Advanced',
           summary: 'Character-by-character tree for O(L) prefix searches, autocomplete, and dictionary lookups.',
           timeComplexity: 'Insert/Search O(L) where L = word length',
-          spaceComplexity: 'O(ALPHABET × total chars)',
+          spaceComplexity: 'O(total characters) with child maps',
           exampleProblems: ['Implement Trie', 'Word Search II', 'Design Add & Search Words'],
           animation: {
             site: 'USFCA Visualizations',
@@ -220,7 +220,7 @@ export const DATA_STRUCTURES_TREE: TreeNodeData = {
           kind: 'ds',
           difficulty: 'Advanced',
           summary: 'Vertices connected by directed/undirected, weighted/unweighted edges modeling networks.',
-          timeComplexity: 'Traversal O(V + E)',
+          timeComplexity: 'Traversal O(V + E) with adjacency lists',
           spaceComplexity: 'O(V + E) list · O(V²) matrix',
           exampleProblems: ['Number of Islands', 'Clone Graph', 'Course Schedule'],
           animation: {
@@ -348,7 +348,7 @@ export const ALGORITHMS_TREE: TreeNodeData = {
           difficulty: 'Beginner',
           worksWith: ['Array', 'Linked List'],
           summary: 'Builds a sorted left portion one element at a time; very fast on small or nearly-sorted arrays.',
-          timeComplexity: 'O(n²) worst · O(n) nearly sorted',
+          timeComplexity: 'O(n²) worst · O(n) best',
           spaceComplexity: 'O(1)',
           exampleProblems: ['Insertion Sort List'],
           animation: {
@@ -381,7 +381,7 @@ export const ALGORITHMS_TREE: TreeNodeData = {
           worksWith: ['Array'],
           summary: 'Partitions around a pivot in-place so smaller elements sit left and larger sit right.',
           timeComplexity: 'O(n log n) avg · O(n²) worst',
-          spaceComplexity: 'O(log n) stack',
+          spaceComplexity: 'O(log n) average stack · O(n) worst',
           exampleProblems: ['Kth Largest Element (Quickselect)', 'Sort Colors (3-way partition)'],
           animation: {
             site: 'See Algorithms',
@@ -870,7 +870,7 @@ export const ALGORITHMS_TREE: TreeNodeData = {
           difficulty: 'Advanced',
           worksWith: ['2D Matrix', 'Array'],
           summary: 'Compares two sequences or traverses grid states to build optimal subsequences and paths.',
-          timeComplexity: 'O(n × m) or O(n log n) for LIS',
+          timeComplexity: 'O(n × m) for strings of lengths n and m',
           spaceComplexity: 'O(min(n, m)) optimized',
           exampleProblems: ['Longest Common Subsequence', 'Longest Increasing Subsequence', 'Unique Paths'],
           animation: {
@@ -896,7 +896,7 @@ export const ALGORITHMS_TREE: TreeNodeData = {
           difficulty: 'Advanced',
           worksWith: ['Integers / Bitmask'],
           summary: 'Set/clear/toggle bits, isolate lowest set bit with n & -n, and cancel pairs with XOR.',
-          timeComplexity: 'O(1) per bit op',
+          timeComplexity: 'O(1) per operation on fixed-width values',
           spaceComplexity: 'O(1)',
           exampleProblems: ['Single Number', 'Counting Bits', 'Subsets via Bitmask'],
           animation: {

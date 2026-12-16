@@ -1,46 +1,34 @@
-# My Learning Progress — DSA & AI
+# My Learning Progress
 
-🌐 **Live Website:** [https://ragesh28.github.io/My_Learning_Progress/](https://ragesh28.github.io/My_Learning_Progress/)
+[GitHub Pages site](https://ragesh28.github.io/My_Learning_Progress/)
 
-An interactive web application built to track my learning progress across **Data Structures & Algorithms (DSA)** and **Artificial Intelligence (AI)** — combining visual intuition, a structured Python interview roadmap, interactive knowledge trees, and study notes in one place.
+Study Data Structures and Algorithms with interactive examples, a Python roadmap, and an AI engineering learning path.
 
-## Sections
+- **DSA Home** explains data structures and algorithms, compares Linear Search and Binary Search on the same sorted array, and introduces time and space complexity.
+- **Learn DSA** tracks progress through 57 topics, a starter checklist, and a 150-problem practice plan. Progress is saved in the current browser.
+- **Deep DSA** has searchable trees for data structures, algorithms, and techniques. Open **More details** on any topic for an explanation, step controls, related topics, and a free external visualization. **Two Pointers** includes five variations with their own examples.
+- **AI Engineering** lists your current and target levels across 49 skills and includes a six-stage small-GPT project with an interactive next-token walkthrough. The notebook holds papers, links, and study notes with categories, tags, and reading status.
 
-### 1. DSA Home
-- **Integrated Learning Philosophy:** Learn data structures, algorithms, and algorithmic techniques together in logical prerequisite chains (`Array → Linear Search → Sorting → Binary Search → Two Pointers → Sliding Window`, etc.).
-- **Data Structure Classifications:** Real-world examples and use cases across Linear, Associative, and Non-Linear structures, plus clear distinctions between data structures, algorithms, and techniques.
-- **Interactive Search Showdown:** Step-by-step animated comparison of Linear Search vs. Binary Search (splitting-tree visualization) showing why `O(log n)` dramatically outperforms `O(n)`.
-- **Time & Space Complexity Guide:** Everyday analogies for `O(1)`, `O(log n)`, `O(n)`, `O(n log n)`, `O(n²)`, and `O(2ⁿ)`.
+Visitors can read lessons and public notes. **Login** in the top navigation unlocks private notes and note editing for the owner. If a visitor selects **Add note**, they see the password prompt. Each editor offers **Save as private** and **Save as public**. For notes saved on the previous site, log in on the same browser and select **Import notes** if that option appears.
 
-### 2. Learn DSA (Progress Tracker)
-- **6-Phase Roadmap (57 Topics):** Ordered from Beginner to Advanced with interactive completion tracking and concept breakdowns.
-- **Immediate 13-Step Checklist & DP Order:** Focused starting path and 12-step Dynamic Programming progression.
-- **Pattern Recognition Table:** Searchable quick-reference mapping problem clues to the right technique.
-- **150-Problem Practice Plan & 8-Step Mastery:** Topic-wise solved problem counters (30% Easy / 60% Medium / 10% Hard) and a repeatable 8-step mastery workflow.
+## Local development
 
-### 3. Deep DSA (Interactive Knowledge Trees)
-- **Data Structures Tree:** Collapsible tree covering Linear, Associative, and Non-Linear structures.
-- **Algorithm Techniques Tree:** Collapsible tree mapping each technique to compatible data structures, sub-techniques, and concrete algorithms.
-- **Search, Filter & Free Animations:** Filter by keyword or difficulty and launch curated free algorithm animation websites for each topic, alongside topic study notes.
+Use Node.js 24. Run `npm ci`, then `npm run dev` and open [http://localhost:5173](http://localhost:5173).
 
-### 4. AI Hub
-- Structured space for tracking AI study notes, research papers, links, categories (Papers, LLMs, Agents, RAG, ML Foundations), tags, and reading status.
+To test login and shared notes locally, copy `.dev.vars.example` to `.dev.vars` and set `OWNER_PASSWORD` to a local test password. In a second terminal run `npm run dev:notes`. Keep both commands running. The local Worker applies the SQL migrations and stores test notes in `.wrangler/state`.
 
-## Tech Stack
-- React 19 + TypeScript
-- Vite 6
-- Tailwind CSS v4
-- Lucide Icons
-
-## Run Locally
-
-```bash
-npm install
-npm run dev
+```powershell
+Copy-Item .dev.vars.example .dev.vars
+# Edit OWNER_PASSWORD in .dev.vars, then start the notes server.
+npm run dev:notes
 ```
 
-Build for production:
+Run `npm run build` to type-check both the site and the notes Worker and build the site into `dist/`.
 
-```bash
-npm run build
-```
+## Publish on GitHub Pages
+
+GitHub Pages serves the public React site. The notes API runs on a managed Cloudflare Worker with a D1 database. It checks the owner session before returning private notes or accepting changes. [GitHub Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) · [Cloudflare D1 documentation](https://developers.cloudflare.com/d1/)
+
+The only repository secret is **`OWNER_PASSWORD`**. It goes in **Settings → Secrets and variables → Actions** and is the passphrase you type in the site’s **Login** dialog. The configured variable **`VITE_NOTES_API_URL`** is the notes service address. [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)
+
+The **Deploy learning site** workflow on `main` uses a short-lived GitHub OIDC identity to update the notes server, checks that owner login is configured, and publishes the site. To change the password, update the secret and rerun that workflow on `main`. [GitHub Actions OIDC](https://docs.github.com/en/actions/concepts/security/openid-connect)

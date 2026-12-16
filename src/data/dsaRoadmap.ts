@@ -118,7 +118,7 @@ export const COMPLEXITY_GUIDE = [
     name: 'Logarithmic Time',
     speed: 'Blazing Fast',
     color: 'sky',
-    realExample: 'Finding a word in a sorted dictionary by opening the middle page and discarding half every time (Binary Search). 1,000,000 items take only ~20 steps!',
+    realExample: 'Find a word in a sorted dictionary by opening the middle page and dropping half each time. In a sorted array of a million values, Binary Search takes at most 20 checks.',
     spaceExample: 'Recursive Binary Search call stack depth: O(log n) frames.',
   },
   {
@@ -127,14 +127,14 @@ export const COMPLEXITY_GUIDE = [
     speed: 'Fair',
     color: 'indigo',
     realExample: 'Checking every seat in a cinema row one by one to find your lost phone (Linear Search). Double the seats = double the time.',
-    spaceExample: 'Storing a frequency Hash Map of every character in a string.',
+    spaceExample: 'Copying an entire list uses one new slot per item.',
   },
   {
     notation: 'O(n log n)',
     name: 'Linearithmic Time',
     speed: 'Efficient Sort',
     color: 'amber',
-    realExample: 'Sorting a deck of playing cards by splitting it in half repeatedly and merging sorted halves (Merge Sort / Python Timsort).',
+    realExample: 'Sort a deck of playing cards by splitting it into halves and merging the sorted halves back together.',
     spaceExample: 'Merge Sort temporary merge arrays take O(n) extra space.',
   },
   {
@@ -142,7 +142,7 @@ export const COMPLEXITY_GUIDE = [
     name: 'Quadratic Time',
     speed: 'Slow at Scale',
     color: 'orange',
-    realExample: 'Every person in a room shaking hands with every other person (nested loop / Bubble Sort). 1,000 people = 1,000,000 checks.',
+    realExample: 'Check every square on a board with n rows and n columns. Doubling each side makes four times as many squares.',
     spaceExample: 'Building an N × N 2D DP grid or adjacency matrix.',
   },
   {
@@ -150,8 +150,8 @@ export const COMPLEXITY_GUIDE = [
     name: 'Exponential Time',
     speed: 'Explosive',
     color: 'rose',
-    realExample: 'Trying every possible combination of pizza toppings (include or exclude each topping). Adding 1 topping doubles the work!',
-    spaceExample: 'Storing all 2ⁿ generated subsets in memory.',
+    realExample: 'Try every combination of pizza toppings by deciding whether to add each topping. One extra topping doubles the number of combinations.',
+    spaceExample: 'Store one result for each of the 2ⁿ topping choices.',
   },
 ];
 
