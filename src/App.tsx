@@ -99,8 +99,9 @@ export default function App() {
           </a>
           <nav aria-label="Main navigation">
             {pages.map(({ id, label, icon: Icon }) => (
-              <a className={`nav-link ${route.page === id ? 'nav-current' : ''}`} href={`#${id}`} key={id} aria-current={route.page === id ? 'page' : undefined}>
-                <Icon size={16} aria-hidden="true" /><span>{label}</span>
+              <a className={`nav-link ${route.page === id ? 'nav-current' : ''}`} href={`#${id}`} key={id} aria-label={label} aria-current={route.page === id ? 'page' : undefined}>
+                <Icon size={16} aria-hidden="true" /><span className={id === 'ai' ? 'nav-ai-full' : undefined}>{label}</span>
+                {id === 'ai' && <span className="nav-ai-short" aria-hidden="true">AI</span>}
               </a>
             ))}
           </nav>
